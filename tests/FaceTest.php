@@ -14,10 +14,7 @@ function shapeWith(hb_font_t $font, string $text): array
     hb_buffer_guess_segment_properties($buffer);
     hb_shape($font, $buffer, null, 0);
 
-    return [
-        array_map(fn (hb_glyph_info_t $i): int => $i->codepoint, hb_buffer_get_glyph_infos($buffer, $count)),
-        array_map(fn (hb_glyph_position_t $p): int => $p->x_advance, hb_buffer_get_glyph_positions($buffer, $count)),
-    ];
+    return [array_column(glyphInfos($buffer), 0), array_column(glyphPositions($buffer), 0)];
 }
 
 it('shapes a file opened without FreeType, at the face units per em', function (): void {
@@ -33,14 +30,14 @@ it('shapes a file opened without FreeType, at the face units per em', function (
         ->and($glyphs[0])->toBe($glyphs[2])
         ->and($glyphs[0])->not->toBe($glyphs[1])
         ->and($glyphs[0])->toBeGreaterThan(0);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('scales the advances of a font hb_font_create made', function (): void {
     $font = hb_font_create(hb_face_create(hb_blob_create_from_file(monoFont()), 0));
     hb_font_set_scale($font, 4096, 4096);
 
     expect(shapeWith($font, 'a')[1])->toBe([2466]);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('passes the face index: in a collection, one past its faces has no glyphs, so text shapes as glyph 0', function (): void {
     $collection = hb_blob_create_from_file(collectionOfOne());
@@ -50,7 +47,7 @@ it('passes the face index: in a collection, one past its faces has no glyphs, so
     expect(hb_face_count($collection))->toBe(1)
         ->and(shapeWith($first, 'a')[0][0])->toBeGreaterThan(0)
         ->and(shapeWith($past, 'a')[0])->toBe([0]);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('passes the face index of a single font as given: HarfBuzz reads any index of it as its one face', function (): void {
     $blob = hb_blob_create_from_file(singleFont());
@@ -58,7 +55,7 @@ it('passes the face index of a single font as given: HarfBuzz reads any index of
 
     expect($glyph[0])->toBeGreaterThan(0)
         ->and(shapeWith(hb_font_create(hb_face_create($blob, 7)), 'a')[0])->toBe($glyph);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('answers the empty blob for a file that does not open, whose face has no glyphs', function (): void {
     $blob = hb_blob_create_from_file(sys_get_temp_dir().'/no-such-font-'.getmypid().'.ttf');
@@ -66,7 +63,7 @@ it('answers the empty blob for a file that does not open, whose face has no glyp
 
     expect($blob)->toBeInstanceOf(hb_blob_t::class)
         ->and(shapeWith($font, 'a')[0])->toBe([0]);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('releases blob and face handles on destroy, and passes a second destroy through as NULL', function (): void {
     $blob = hb_blob_create_from_file(monoFont());
@@ -94,7 +91,7 @@ it('passes a destroyed blob and face to HarfBuzz as NULL, as fromPointer(0) hand
     expect(shapeWith(hb_font_create(hb_face_create($blob, 0)), 'a'))->toBe(shapeWith(hb_font_create($nullBlobFace), 'a'))
         ->and(shapeWith(hb_font_create($face), 'a'))->toBe(shapeWith(hb_font_create(hb_face_t::fromPointer(0)), 'a'))
         ->and(shapeWith(hb_font_create($face), 'a'))->not->toBe(shapeWith(hb_font_create(hb_face_create(hb_blob_create_from_file(monoFont()), 0)), 'a'));
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('shapes after the blob and face are destroyed and dropped: the font holds its own references', function (): void {
     $run = hbChild(sprintf(<<<'PHP'
@@ -114,12 +111,18 @@ it('shapes after the blob and face are destroyed and dropped: the font holds its
         hb_buffer_guess_segment_properties($text);
         hb_shape($own, $text, null, 0);
 
-        return array_map(fn (hb_glyph_position_t $p): int => $p->x_advance, hb_buffer_get_glyph_positions($text, $count));
+        $at = hb_buffer_get_glyph_positions($text, $count);
+        $copy = posi_mem_alloc(20 * $count);
+        memcpy($copy, $at, 20 * $count);
+        $positions = array_values(unpack('l*', posi_mem_read($copy, 20 * $count)));
+        posi_mem_free($copy);
+
+        return array_map(fn (int $i): int => $positions[5 * $i], range(0, $count - 1));
     PHP, monoFont()));
 
     expect($run['signal'])->toBeNull()
         ->and($run['result'])->toBe([1233, 1233, 1233]);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('counts the faces of a blob: those of a font file, 0 for a file that is not a font or does not open', function (): void {
     $missing = hb_blob_create_from_file(sys_get_temp_dir().'/no-such-font-'.getmypid().'.ttf');

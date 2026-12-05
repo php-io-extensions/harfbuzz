@@ -14,7 +14,7 @@ function advanceOfA(hb_font_t $font): int
     hb_buffer_add_utf8($buffer, 'A', -1, 0, -1);
     hb_buffer_guess_segment_properties($buffer);
     hb_shape($font, $buffer, null, 0);
-    $advance = hb_buffer_get_glyph_positions($buffer, $count)[0]->x_advance;
+    $advance = glyphPositions($buffer)[0][0];
     hb_buffer_destroy($buffer);
 
     return $advance;
@@ -43,7 +43,7 @@ it('shapes at the instance the variations name, clamps a value to its axis, and 
     hb_font_set_variations($font, null, 0);
 
     expect(advanceOfA($font))->toBe(500);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('passes only the first variations_length variations, and ignores an axis the font lacks', function (): void {
     $font = hb_font_create(hb_face_create(hb_blob_create_from_file(variableFont()), 0));
@@ -54,7 +54,7 @@ it('passes only the first variations_length variations, and ignores an axis the 
     hb_font_set_variations($font, [variation($wdth, 50.0), variation(WGHT, 900.0)], 2);
 
     expect([$first, advanceOfA($font)])->toBe([500, 700]);
-});
+})->skip(! function_exists('posi_mem_read'), 'needs ext-posi to read the buffer\'s glyph arrays');
 
 it('refuses a list element that is not an hb_variation_t, and a variation whose property was unset', function (): void {
     $font = hb_font_create(hb_face_create(hb_blob_create_from_file(variableFont()), 0));

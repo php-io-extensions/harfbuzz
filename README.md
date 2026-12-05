@@ -6,7 +6,7 @@
 
 
 [![CI](https://img.shields.io/github/actions/workflow/status/php-io-extensions/harfbuzz/ci.yml?style=flat-square&label=CI)](https://github.com/php-io-extensions/harfbuzz/actions/workflows/ci.yml)
-[![HarfBuzz API](https://img.shields.io/badge/HarfBuzz_API-5.2%25_%2826%2F497%29-blue?style=flat-square)](SUPPORT.md)
+[![HarfBuzz API](https://img.shields.io/badge/HarfBuzz_API-5.6%25_%2828%2F497%29-blue?style=flat-square)](SUPPORT.md)
 [![Packagist](https://img.shields.io/packagist/v/php-io-extensions/harfbuzz?style=flat-square)](https://packagist.org/packages/php-io-extensions/harfbuzz)
 [![PHP](https://img.shields.io/packagist/dependency-v/php-io-extensions/harfbuzz/php?style=flat-square&label=PHP)](https://packagist.org/packages/php-io-extensions/harfbuzz)
 [![License](https://img.shields.io/github/license/php-io-extensions/harfbuzz?style=flat-square)](LICENSE)
@@ -39,17 +39,25 @@ hb_buffer_add_utf8($buffer, "Café e\u{0301}", -1, 0, -1);
 hb_buffer_guess_segment_properties($buffer);
 ```
 
-Shape it and walk the glyphs. Each glyph has its glyph id in the font (`codepoint` after shaping), its cluster (the byte offset of the text it came from) and its advance and offset in 26.6 fixed point. Destroy what you made when you're done:
+Shape it and walk the glyphs. Each glyph has its glyph id in the font (`codepoint` after shaping), its cluster (the byte offset of the text it came from) and its advance and offset in 26.6 fixed point. The infos and positions are arrays the buffer keeps, five 32-bit fields a glyph, and the two calls answer their addresses, copied here with [ext-posi](https://github.com/php-io-extensions/posi). Destroy what you made when you're done:
 
 ```php
 hb_shape($font, $buffer, null, 0);
 
-$infos = hb_buffer_get_glyph_infos($buffer, $count);
-$positions = hb_buffer_get_glyph_positions($buffer, $count);
+$read = static function (int $address, int $count, string $format): array {
+    $copy = posi_mem_alloc(20 * $count);
+    memcpy($copy, $address, 20 * $count);
+    $values = array_values(unpack($format.'*', posi_mem_read($copy, 20 * $count)));
+    posi_mem_free($copy);
+
+    return $values;
+};
+$infos = $read(hb_buffer_get_glyph_infos($buffer, $count), $count, 'L');          // codepoint, mask, cluster, …
+$positions = $read(hb_buffer_get_glyph_positions($buffer, $count), $count, 'l');  // x_advance, y_advance, x_offset, y_offset, …
 $x = 0;
 for ($i = 0; $i < $count; $i++) {
-    printf("glyph %4d  cluster %d  x %6.2f  offset %5.2f\n", $infos[$i]->codepoint, $infos[$i]->cluster, ($x + $positions[$i]->x_offset) / 64, $positions[$i]->x_offset / 64);
-    $x += $positions[$i]->x_advance;
+    printf("glyph %4d  cluster %d  x %6.2f  offset %5.2f\n", $infos[5 * $i], $infos[5 * $i + 2], ($x + $positions[5 * $i + 2]) / 64, $positions[5 * $i + 2] / 64);
+    $x += $positions[5 * $i];
 }
 printf("width %.2f px\n", $x / 64);
 
@@ -155,14 +163,14 @@ HarfBuzz library => 14.6.0
 
 ## API
 
-Function, handle, struct, field and constant names are the C names, so [HarfBuzz's API reference](https://harfbuzz.github.io/reference-manual.html) is the reference: 26 functions, one stub per group in [`stubs/`](stubs), each declared with its PHP types. [SUPPORT.md](SUPPORT.md) lists every function HarfBuzz 8.3.0 declares in its public headers, bound or not; the API badge is computed from it.
+Function, handle, struct, field and constant names are the C names, so [HarfBuzz's API reference](https://harfbuzz.github.io/reference-manual.html) is the reference: 28 functions, one stub per group in [`stubs/`](stubs), each declared with its PHP types. [SUPPORT.md](SUPPORT.md) lists every function HarfBuzz 8.3.0 declares in its public headers, bound or not; the API badge is computed from it.
 
 | Stub | Functions | What it covers |
 |---|---|---|
 | `hb_face` | 5 | `hb_blob_create_from_file()`, `hb_blob_destroy()`, `hb_face_count()`, `hb_face_create()`, `hb_face_destroy()`; the `hb_blob_t` and `hb_face_t` handles. |
 | `hb_font` | 4 | `hb_font_create()`, `hb_font_destroy()`, `hb_font_set_scale()`, `hb_font_set_variations()` (the instance of a variable font); the `hb_font_t` handle and `hb_variation_t`. |
 | `hb_ft` | 2 | `hb_ft_font_create_referenced()` and `hb_ft_font_changed()`. Registered only when ext-freetype is loaded. |
-| `hb_buffer` | 13 | Create, destroy, reset, `hb_buffer_add_utf8()`, the segment properties (direction, script, language, cluster level, guessed), `hb_language_from_string()`, the length, glyph infos and positions; `hb_buffer_t`, `hb_language_t`, `hb_glyph_info_t`, `hb_glyph_position_t`. |
+| `hb_buffer` | 15 | Create, destroy, reset, `hb_buffer_add_utf8()`, the segment properties (direction, script, language, cluster level, guessed), `hb_language_from_string()`, `hb_script_from_iso15924_tag()`, `hb_script_from_string()`, the length, and the addresses of the glyph infos and positions; `hb_buffer_t`, `hb_language_t`. |
 | `hb_shape` | 2 | `hb_shape()` and `hb_feature_from_string()`; `hb_feature_t`. |
 | `harfbuzz` | — | The `HB_DIRECTION_*`, `HB_SCRIPT_*`, `HB_BUFFER_CLUSTER_LEVEL_*` constants, `HB_FEATURE_GLOBAL_START` and `HB_FEATURE_GLOBAL_END`. |
 
@@ -172,9 +180,9 @@ Every C parameter is its own PHP parameter, in C order. The only differences fro
 
 - `const char *` is a `string`; its length stays its own parameter: `hb_buffer_add_utf8($buffer, $text, -1, 0, -1)`.
 - An out-parameter is a by-reference parameter: `hb_feature_from_string('-kern', -1, $feature)` writes an `hb_feature_t` to `$feature`, and `hb_buffer_get_glyph_infos($buffer, $length)` writes the count to `$length`.
-- `const hb_feature_t *features` is a list of `hb_feature_t`, or `null`; `$num_features` stays its own parameter. `const hb_variation_t *variations` is a list of `hb_variation_t`, or `null`, with `$variations_length` its own parameter. An array HarfBuzz returns with an out count is a list of fresh copies.
+- `const hb_feature_t *features` is a list of `hb_feature_t`, or `null`; `$num_features` stays its own parameter. `const hb_variation_t *variations` is a list of `hb_variation_t`, or `null`, with `$variations_length` its own parameter. A pointer HarfBuzz returns is its address as an `int`: `hb_buffer_get_glyph_infos()` and `hb_buffer_get_glyph_positions()` answer the arrays the buffer keeps until it is next changed or destroyed, and write their count to the out parameter.
 - HarfBuzz's integer types and enums (`hb_codepoint_t`, `hb_position_t`, `hb_direction_t`, `hb_script_t`, …) are `int`. `hb_bool_t` is `bool`.
-- A struct is a `final` class with one typed public property per field: `hb_glyph_info_t` (`codepoint`, `mask`, `cluster`), `hb_glyph_position_t` (`x_advance`, `y_advance`, `x_offset`, `y_offset`), `hb_feature_t` (`tag`, `value`, `start`, `end`), `hb_variation_t` (`tag`, `value`). HarfBuzz's private `var` fields are not read. An `hb_feature_t` property that was `unset()` is not read as 0: `hb_shape()` throws PHP's `Error` for an uninitialized typed property.
+- A struct is a `final` class with one typed public property per field: `hb_feature_t` (`tag`, `value`, `start`, `end`), `hb_variation_t` (`tag`, `value`). An `hb_feature_t` property that was `unset()` is not read as 0: `hb_shape()` throws PHP's `Error` for an uninitialized typed property.
 - `hb_blob_t`, `hb_face_t`, `hb_font_t`, `hb_buffer_t` and `hb_language_t` are `final` handles with a private constructor, not cloneable or serializable, with `pointer(): int` and `static fromPointer(int $pointer): static`. `fromPointer()` trusts any address. The same native pointer and class in one thread is the same PHP object.
 
 ### Lifetime
@@ -222,7 +230,7 @@ Point your agent at the repo and it has the same context the maintainer has. Poi
 
 ## Running the test suite
 
-The suite is Pest v4: shaping Latin text, a combining mark, invalid UTF-8, right-to-left text and a kerning pair with `-kern`, features, scale changes, fonts opened by HarfBuzz itself, loading without ext-freetype, memory faces, handle identity, and the coverage script. It runs on Linux and macOS, with Menlo on macOS and DejaVu Sans Mono on Linux (`fonts-dejavu-core`), and needs ext-freetype for its hb-ft tests. Build both modules, then enable them through an ini scan directory rather than `-d`, so the child processes the tests start load them too:
+The suite is Pest v4: shaping Latin text, a combining mark, invalid UTF-8, right-to-left text and a kerning pair with `-kern`, features, scale changes, fonts opened by HarfBuzz itself, loading without ext-freetype, memory faces, handle identity, and the coverage script. It runs on Linux and macOS, with Menlo on macOS and DejaVu Sans Mono on Linux (`fonts-dejavu-core`), and needs ext-freetype for its hb-ft tests. It needs ext-posi for its memory tests; the package itself does not use it. ext-posi copies the glyph arrays a buffer keeps so those tests can read them, and without it they are skipped with a message naming ext-posi. Build both modules, then enable them through an ini scan directory rather than `-d`, so the child processes the tests start load them too:
 
 ```bash
 git clone https://github.com/php-io-extensions/freetype.git
@@ -238,8 +246,8 @@ PHP_INI_SCAN_DIR=":/tmp/harfbuzz-ini" php -d memory_limit=128M vendor/bin/pest
 ```
 
 ```console
-Tests:    12 skipped, 31 passed (79 assertions)
-Duration: 13.32s
+Tests:    12 skipped, 34 passed (89 assertions)
+Duration: 14.59s
 ```
 
 The twelve skipped tests are in [`tests/Probes`](tests/Probes): they run only against a probe build (`./configure --enable-harfbuzz --enable-harfbuzz-probes`, or `HARFBUZZ_CONFIGURE=--enable-harfbuzz-probes ./install-macos.sh`), which can turn each refusal off to show the crash it prevents. On macOS the probes run their child processes under libgmalloc, so a short read faults every time; two of them need its guard pages and skip on Linux. Never install a probe build for use.

@@ -3,8 +3,6 @@
 
 zend_class_entry *phphb_ce_hb_buffer_t;
 static zend_class_entry *phphb_ce_hb_language_t;
-static zend_class_entry *phphb_ce_hb_glyph_info_t;
-static zend_class_entry *phphb_ce_hb_glyph_position_t;
 
 PHPHB_HANDLE_METHODS(hb_buffer_t)
 PHPHB_HANDLE_METHODS(hb_language_t)
@@ -190,6 +188,30 @@ ZEND_FUNCTION(hb_language_from_string)
 	phphb_box(return_value, (void *) language, phphb_ce_hb_language_t);
 }
 
+ZEND_FUNCTION(hb_script_from_iso15924_tag)
+{
+	zend_long tag;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_LONG(tag)
+	ZEND_PARSE_PARAMETERS_END();
+
+	RETURN_LONG((zend_long) hb_script_from_iso15924_tag((hb_tag_t) tag));
+}
+
+ZEND_FUNCTION(hb_script_from_string)
+{
+	zend_string *str;
+	zend_long len;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_STR(str)
+		Z_PARAM_LONG(len)
+	ZEND_PARSE_PARAMETERS_END();
+
+	RETURN_LONG((zend_long) hb_script_from_string(ZSTR_VAL(str), (int) len));
+}
+
 ZEND_FUNCTION(hb_buffer_get_length)
 {
 	zval *buffer;
@@ -208,7 +230,7 @@ ZEND_FUNCTION(hb_buffer_get_length)
 
 ZEND_FUNCTION(hb_buffer_get_glyph_infos)
 {
-	zval *buffer, *length, item;
+	zval *buffer, *length;
 	unsigned int count = 0;
 	hb_glyph_info_t *infos;
 	hb_buffer_t *b;
@@ -223,20 +245,13 @@ ZEND_FUNCTION(hb_buffer_get_glyph_infos)
 		RETURN_THROWS();
 	}
 	infos = hb_buffer_get_glyph_infos(b, &count);
-	array_init_size(return_value, count);
-	for (unsigned int i = 0; i < count; i++) {
-		object_init_ex(&item, phphb_ce_hb_glyph_info_t);
-		PHPHB_SET_LONG(&item, "codepoint", infos[i].codepoint);
-		PHPHB_SET_LONG(&item, "mask", infos[i].mask);
-		PHPHB_SET_LONG(&item, "cluster", infos[i].cluster);
-		add_next_index_zval(return_value, &item);
-	}
 	ZEND_TRY_ASSIGN_REF_LONG(length, count);
+	RETURN_LONG((zend_long) (uintptr_t) infos);
 }
 
 ZEND_FUNCTION(hb_buffer_get_glyph_positions)
 {
-	zval *buffer, *length, item;
+	zval *buffer, *length;
 	unsigned int count = 0;
 	hb_glyph_position_t *positions;
 	hb_buffer_t *b;
@@ -251,16 +266,8 @@ ZEND_FUNCTION(hb_buffer_get_glyph_positions)
 		RETURN_THROWS();
 	}
 	positions = hb_buffer_get_glyph_positions(b, &count);
-	array_init_size(return_value, count);
-	for (unsigned int i = 0; positions != NULL && i < count; i++) {
-		object_init_ex(&item, phphb_ce_hb_glyph_position_t);
-		PHPHB_SET_LONG(&item, "x_advance", positions[i].x_advance);
-		PHPHB_SET_LONG(&item, "y_advance", positions[i].y_advance);
-		PHPHB_SET_LONG(&item, "x_offset", positions[i].x_offset);
-		PHPHB_SET_LONG(&item, "y_offset", positions[i].y_offset);
-		add_next_index_zval(return_value, &item);
-	}
 	ZEND_TRY_ASSIGN_REF_LONG(length, count);
+	RETURN_LONG((zend_long) (uintptr_t) positions);
 }
 
 void phphb_register_hb_buffer(int module_number)
@@ -271,8 +278,4 @@ void phphb_register_hb_buffer(int module_number)
 	phphb_handle_setup(phphb_ce_hb_buffer_t);
 	phphb_ce_hb_language_t = register_class_hb_language_t();
 	phphb_handle_setup(phphb_ce_hb_language_t);
-	phphb_ce_hb_glyph_info_t = register_class_hb_glyph_info_t();
-	phphb_struct_setup(phphb_ce_hb_glyph_info_t);
-	phphb_ce_hb_glyph_position_t = register_class_hb_glyph_position_t();
-	phphb_struct_setup(phphb_ce_hb_glyph_position_t);
 }

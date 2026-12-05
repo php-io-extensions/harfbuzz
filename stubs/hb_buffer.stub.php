@@ -25,23 +25,6 @@ final class hb_language_t
     public static function fromPointer(int $pointer): static {}
 }
 
-/** var1 and var2 are HarfBuzz's private fields and are not read. */
-final class hb_glyph_info_t
-{
-    public int $codepoint = 0;
-    public int $mask = 0;
-    public int $cluster = 0;
-}
-
-/** var is HarfBuzz's private field and is not read. */
-final class hb_glyph_position_t
-{
-    public int $x_advance = 0;
-    public int $y_advance = 0;
-    public int $x_offset = 0;
-    public int $y_offset = 0;
-}
-
 function hb_buffer_create(): hb_buffer_t {}
 
 function hb_buffer_destroy(hb_buffer_t $buffer): void {}
@@ -60,12 +43,24 @@ function hb_buffer_set_language(hb_buffer_t $buffer, hb_language_t $language): v
 
 function hb_language_from_string(string $str, int $len): hb_language_t {}
 
+function hb_script_from_iso15924_tag(int $tag): int {}
+
+function hb_script_from_string(string $str, int $len): int {}
+
 function hb_buffer_set_cluster_level(hb_buffer_t $buffer, int $cluster_level): void {}
 
 function hb_buffer_get_length(hb_buffer_t $buffer): int {}
 
-/** A copy of each hb_glyph_info_t; $length is the count HarfBuzz writes. */
-function hb_buffer_get_glyph_infos(hb_buffer_t $buffer, ?int &$length): array {}
+/**
+ * The address of the buffer's hb_glyph_info_t array, which the buffer owns until it is next changed or destroyed;
+ * $length is the count HarfBuzz writes. Each record is five 32-bit fields: codepoint, mask, cluster and HarfBuzz's
+ * two private ones.
+ */
+function hb_buffer_get_glyph_infos(hb_buffer_t $buffer, ?int &$length): int {}
 
-/** A copy of each hb_glyph_position_t; $length is the count HarfBuzz writes. */
-function hb_buffer_get_glyph_positions(hb_buffer_t $buffer, ?int &$length): array {}
+/**
+ * The address of the buffer's hb_glyph_position_t array, which the buffer owns until it is next changed or
+ * destroyed, or 0 when it has none; $length is the count HarfBuzz writes. Each record is five 32-bit fields:
+ * x_advance, y_advance, x_offset, y_offset and HarfBuzz's private one.
+ */
+function hb_buffer_get_glyph_positions(hb_buffer_t $buffer, ?int &$length): int {}

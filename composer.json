@@ -19,7 +19,11 @@
         "php": ">=8.4"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^4.0",
+        "ext-posi": "*"
+    },
+    "suggest": {
+        "ext-posi": "Only for the test suite: it reads the glyph arrays a buffer keeps. The package itself does not use it."
     },
     "config": {
         "allow-plugins": {

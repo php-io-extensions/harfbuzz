@@ -93,14 +93,14 @@ function hbVersion(): string
 }
 
 /**
- * The harfbuzz module file this PHP loaded: the `extension=` line naming it in the loaded ini files, a
+ * The $extension module file this PHP loaded: the `extension=` line naming it in the loaded ini files, a
  * bare name resolved in extension_dir. Throws when no ini file loads it.
  */
-function harfbuzzModule(): string
+function extensionModule(string $extension): string
 {
     $files = array_filter([php_ini_loaded_file() ?: '', ...array_map('trim', explode(',', php_ini_scanned_files() ?: ''))]);
     foreach ($files as $file) {
-        if (preg_match('/^\s*extension\s*=\s*"?([^"\s;]*harfbuzz[^"\s;]*)/m', (string) file_get_contents($file), $m) === 1) {
+        if (preg_match('/^\s*extension\s*=\s*"?([^"\s;]*'.$extension.'[^"\s;]*)/m', (string) file_get_contents($file), $m) === 1) {
             $module = $m[1];
             if (! str_contains($module, '/')) {
                 $module = ini_get('extension_dir').'/'.(str_contains($module, '.') ? $module : $module.'.so');
@@ -111,7 +111,46 @@ function harfbuzzModule(): string
         }
     }
 
-    throw new RuntimeException('No loaded ini file has an extension= line for harfbuzz; enable it through an ini file, not -d');
+    throw new RuntimeException("No loaded ini file has an extension= line for {$extension}; enable it through an ini file, not -d");
+}
+
+/** The $count bytes at $address: copied into memory ext-posi holds, read there, and that memory freed. */
+function bytesAt(int $address, int $count): string
+{
+    $copy = posi_mem_alloc($count);
+    memcpy($copy, $address, $count);
+    $bytes = posi_mem_read($copy, $count);
+    posi_mem_free($copy);
+
+    return $bytes;
+}
+
+/**
+ * The first $fields of each of $count records at $address, each record five 32-bit values unpacked by $format (L
+ * unsigned, l signed): HarfBuzz's hb_glyph_info_t and hb_glyph_position_t, read where the buffer keeps them.
+ *
+ * @return list<list<int>>
+ */
+function records(int $address, int $count, string $format, int $fields): array
+{
+    if ($count === 0) {
+        return [];
+    }
+    $values = array_values(unpack($format.'*', bytesAt($address, 20 * $count)));
+
+    return array_map(static fn (int $i): array => array_slice($values, 5 * $i, $fields), range(0, $count - 1));
+}
+
+/** @return list<array{int, int, int}> the buffer's glyph infos: codepoint, mask and cluster */
+function glyphInfos(hb_buffer_t $buffer): array
+{
+    return records(hb_buffer_get_glyph_infos($buffer, $count), $count, 'L', 3);
+}
+
+/** @return list<array{int, int, int, int}> the buffer's glyph positions: x and y advance, x and y offset */
+function glyphPositions(hb_buffer_t $buffer): array
+{
+    return records(hb_buffer_get_glyph_positions($buffer, $count), $count, 'l', 4);
 }
 
 /** Signal numbers a child process dies by (SIGBUS is 10 on macOS, 7 on Linux). */
