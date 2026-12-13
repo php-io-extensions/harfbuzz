@@ -115,6 +115,24 @@ ZEND_FUNCTION(hb_buffer_set_cluster_level)
 	hb_buffer_set_cluster_level(b, (hb_buffer_cluster_level_t) cluster_level);
 }
 
+ZEND_FUNCTION(hb_buffer_set_flags)
+{
+	zval *buffer;
+	zend_long flags;
+	hb_buffer_t *b;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_OBJECT_OF_CLASS(buffer, phphb_ce_hb_buffer_t)
+		Z_PARAM_LONG(flags)
+	ZEND_PARSE_PARAMETERS_END();
+
+	b = phphb_live_ptr(buffer, 1);
+	if (EG(exception)) {
+		RETURN_THROWS();
+	}
+	hb_buffer_set_flags(b, (hb_buffer_flags_t) flags);
+}
+
 ZEND_FUNCTION(hb_buffer_add_utf8)
 {
 	zval *buffer;

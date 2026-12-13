@@ -36,6 +36,7 @@ PHP_MINIT_FUNCTION(harfbuzz)
 	phphb_register_hb_ft(module_number);
 	phphb_register_hb_buffer(module_number);
 	phphb_register_hb_shape(module_number);
+	phphb_register_hb_cairo(module_number);
 
 	return SUCCESS;
 }

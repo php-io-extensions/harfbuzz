@@ -100,7 +100,8 @@ function extensionModule(string $extension): string
 {
     $files = array_filter([php_ini_loaded_file() ?: '', ...array_map('trim', explode(',', php_ini_scanned_files() ?: ''))]);
     foreach ($files as $file) {
-        if (preg_match('/^\s*extension\s*=\s*"?([^"\s;]*'.$extension.'[^"\s;]*)/m', (string) file_get_contents($file), $m) === 1) {
+        // The module's own name, so posi is not taken for posix.
+        if (preg_match('/^\s*extension\s*=\s*"?((?:[^"\s;]*\/)?'.$extension.'(?:\.so)?)\s*"?\s*$/m', (string) file_get_contents($file), $m) === 1) {
             $module = $m[1];
             if (! str_contains($module, '/')) {
                 $module = ini_get('extension_dir').'/'.(str_contains($module, '.') ? $module : $module.'.so');
@@ -153,6 +154,34 @@ function glyphPositions(hb_buffer_t $buffer): array
     return records(hb_buffer_get_glyph_positions($buffer, $count), $count, 'l', 4);
 }
 
+/**
+ * The $count cairo_glyph_t records at $address: an unsigned long index, then x and y as doubles, 24 bytes each.
+ *
+ * @return list<array{int, float, float}>
+ */
+function cairoGlyphs(int $address, int $count): array
+{
+    $bytes = bytesAt($address, 24 * $count);
+
+    return array_map(static function (int $i) use ($bytes): array {
+        $record = unpack('Pindex/ex/ey', $bytes, 24 * $i);
+
+        return [$record['index'], $record['x'], $record['y']];
+    }, range(0, $count - 1));
+}
+
+/**
+ * The $count cairo_text_cluster_t records at $address: num_bytes, then num_glyphs, two ints each.
+ *
+ * @return list<array{int, int}>
+ */
+function cairoClusters(int $address, int $count): array
+{
+    $values = array_values(unpack('l*', bytesAt($address, 8 * $count)));
+
+    return array_map(static fn (int $i): array => [$values[2 * $i], $values[2 * $i + 1]], range(0, $count - 1));
+}
+
 /** Signal numbers a child process dies by (SIGBUS is 10 on macOS, 7 on Linux). */
 const PROBE_SIGBUS = PHP_OS_FAMILY === 'Darwin' ? 10 : 7;
 const PROBE_SIGSEGV = 11;
@@ -168,14 +197,18 @@ function requireProbeBuild(): void
     }
 }
 
+/** Electric Fence, the guard-page allocator Linux children run under when it is installed (apt install electric-fence). */
+const PROBE_EFENCE = '/usr/lib/libefence.so';
+
 /**
- * Skips a probe whose crash is a short read past PHP memory: only libgmalloc's guard pages (macOS) make it
- * fault every time; elsewhere it lands in mapped heap or not as the allocator lays it out.
+ * Skips a probe whose crash is a short read past PHP memory: only guard pages make it fault every time,
+ * libgmalloc's on macOS and Electric Fence's on Linux; without them it lands in mapped heap or not as the
+ * allocator lays it out.
  */
 function requireGuardPages(): void
 {
-    if (PHP_OS_FAMILY !== 'Darwin') {
-        test()->markTestSkipped('the probe faults its over-read at a libgmalloc guard page, which only macOS has');
+    if (PHP_OS_FAMILY !== 'Darwin' && ! is_file(PROBE_EFENCE)) {
+        test()->markTestSkipped('the probe faults its over-read at a guard page: libgmalloc on macOS, Electric Fence on Linux ('.PROBE_EFENCE.' is not installed)');
     }
 }
 
@@ -184,12 +217,13 @@ function requireGuardPages(): void
  * face at 32 pixels ($face), an hb-ft font over it ($font) and an empty buffer ($buffer). The code is a
  * function body that uses those three: what it returns comes back as 'result' (JSON), a throw as 'threw'
  * ("Class: message"). $siteOff names the kept site env PHPHB_PROBE_OFF turns off (a probe build only);
- * null keeps every site. The child runs under libgmalloc with Zend's allocator off on macOS, so a read of
- * freed or short memory faults.
+ * null keeps every site. The child runs with Zend's allocator off under libgmalloc on macOS, so a read of
+ * freed or short memory faults; on Linux $guardPages runs it so under Electric Fence, for a probe that
+ * called requireGuardPages().
  *
  * @return array{signal: ?int, exit: ?int, result: mixed, threw: ?string, survived: bool, stdout: string, stderr: string}
  */
-function hbChild(string $code, ?string $siteOff = null): array
+function hbChild(string $code, ?string $siteOff = null, bool $guardPages = false): array
 {
     $font = monoFont();
     $script = <<<PHP
@@ -216,13 +250,19 @@ function hbChild(string $code, ?string $siteOff = null): array
     file_put_contents($file, $script);
 
     $env = getenv();
-    unset($env['PHPHB_PROBE_OFF'], $env['DYLD_INSERT_LIBRARIES'], $env['USE_ZEND_ALLOC']);
+    unset($env['PHPHB_PROBE_OFF'], $env['DYLD_INSERT_LIBRARIES'], $env['LD_PRELOAD'], $env['USE_ZEND_ALLOC']);
     $env['XDEBUG_MODE'] = 'off';
-    if ($siteOff !== null) {
+    if (!is_null($siteOff)) {
         $env['PHPHB_PROBE_OFF'] = $siteOff;
     }
     if (PHP_OS_FAMILY === 'Darwin') {
         $env['DYLD_INSERT_LIBRARIES'] = '/usr/lib/libgmalloc.dylib';
+        $env['USE_ZEND_ALLOC'] = '0';
+    } elseif ($guardPages && is_file(PROBE_EFENCE)) {
+        $env['LD_PRELOAD'] = PROBE_EFENCE;
+        // glibc and PHP expect 16-byte aligned blocks; Electric Fence's default alignment crashes PHP at start.
+        $env['EF_ALIGNMENT'] = '16';
+        $env['EF_ALLOW_MALLOC_0'] = '1';
         $env['USE_ZEND_ALLOC'] = '0';
     }
 
@@ -235,7 +275,7 @@ function hbChild(string $code, ?string $siteOff = null): array
     fclose($pipes[2]);
     do {
         $status = proc_get_status($process);
-    } while ($status['running'] && usleep(10_000) === null);
+    } while ($status['running'] && is_null(usleep(10_000)));
     proc_close($process);
     @unlink($base);
     @unlink($file);

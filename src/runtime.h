@@ -71,6 +71,8 @@ void phphb_register_hb_font(int module_number);
 void phphb_register_hb_ft(int module_number);
 void phphb_register_hb_buffer(int module_number);
 void phphb_register_hb_shape(int module_number);
+/* hb-cairo, only when built against harfbuzz-cairo. */
+void phphb_register_hb_cairo(int module_number);
 
 #define PHPHB_SET_LONG(rv, field, value) zend_update_property_long(Z_OBJCE_P(rv), Z_OBJ_P(rv), field, sizeof(field) - 1, (zend_long) (value))
 

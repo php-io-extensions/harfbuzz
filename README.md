@@ -6,7 +6,7 @@
 
 
 [![CI](https://img.shields.io/github/actions/workflow/status/php-io-extensions/harfbuzz/ci.yml?style=flat-square&label=CI)](https://github.com/php-io-extensions/harfbuzz/actions/workflows/ci.yml)
-[![HarfBuzz API](https://img.shields.io/badge/HarfBuzz_API-5.6%25_%2828%2F497%29-blue?style=flat-square)](SUPPORT.md)
+[![HarfBuzz API](https://img.shields.io/badge/HarfBuzz_API-5.9%25_%2830%2F506%29-blue?style=flat-square)](SUPPORT.md)
 [![Packagist](https://img.shields.io/packagist/v/php-io-extensions/harfbuzz?style=flat-square)](https://packagist.org/packages/php-io-extensions/harfbuzz)
 [![PHP](https://img.shields.io/packagist/dependency-v/php-io-extensions/harfbuzz/php?style=flat-square&label=PHP)](https://packagist.org/packages/php-io-extensions/harfbuzz)
 [![License](https://img.shields.io/github/license/php-io-extensions/harfbuzz?style=flat-square)](LICENSE)
@@ -96,17 +96,17 @@ $font = hb_ft_font_create_referenced($ftFace);
 | OS | Linux or macOS. `composer.json` lists those two families. |
 | PHP | 8.4 or newer, NTS or ZTS. |
 | Extensions | None. [ext-freetype](https://github.com/php-io-extensions/freetype) is optional: when it is loaded, it starts first and hb-ft (`hb_ft_font_create_referenced()`, `hb_ft_font_changed()`) is registered; without it those two functions do not exist. The installers write `40-harfbuzz.ini`, after ext-freetype's `30-freetype.ini`. |
-| Libraries | HarfBuzz 8.3.0 or newer, built with FreeType (hb-ft), with its headers, found through `pkg-config` (`harfbuzz`, `freetype2`). 8.3.0 is the floor: nothing newer is bound. |
+| Libraries | HarfBuzz 8.3.0 or newer, built with FreeType (hb-ft), with its headers, found through `pkg-config` (`harfbuzz`, `freetype2`). 8.3.0 is the floor: nothing newer is bound. hb-cairo is built when `harfbuzz-cairo` is found as well; without it `hb_cairo_glyphs_from_buffer()` does not exist. |
 
 To build it you need a C compiler, `pkg-config`, HarfBuzz's and FreeType's development files, and the development files of the PHP you intend to load it into:
 
 ```bash
 # Debian, Ubuntu, Raspberry Pi OS
-sudo apt install build-essential pkg-config libharfbuzz-dev libfreetype-dev php8.4-dev
+sudo apt install build-essential pkg-config libharfbuzz-dev libfreetype-dev libcairo2-dev php8.4-dev
 
 # macOS: Xcode Command Line Tools, and Homebrew's PHP ships phpize and php-config
 xcode-select --install
-brew install pkgconf harfbuzz freetype php@8.4
+brew install pkgconf harfbuzz freetype cairo php@8.4
 ```
 
 ## Installation
@@ -163,16 +163,17 @@ HarfBuzz library => 14.6.0
 
 ## API
 
-Function, handle, struct, field and constant names are the C names, so [HarfBuzz's API reference](https://harfbuzz.github.io/reference-manual.html) is the reference: 28 functions, one stub per group in [`stubs/`](stubs), each declared with its PHP types. [SUPPORT.md](SUPPORT.md) lists every function HarfBuzz 8.3.0 declares in its public headers, bound or not; the API badge is computed from it.
+Function, handle, struct, field and constant names are the C names, so [HarfBuzz's API reference](https://harfbuzz.github.io/reference-manual.html) is the reference: 30 functions, one stub per group in [`stubs/`](stubs), each declared with its PHP types. [SUPPORT.md](SUPPORT.md) lists every function HarfBuzz 8.3.0 declares in its public headers, bound or not; the API badge is computed from it.
 
 | Stub | Functions | What it covers |
 |---|---|---|
 | `hb_face` | 5 | `hb_blob_create_from_file()`, `hb_blob_destroy()`, `hb_face_count()`, `hb_face_create()`, `hb_face_destroy()`; the `hb_blob_t` and `hb_face_t` handles. |
 | `hb_font` | 4 | `hb_font_create()`, `hb_font_destroy()`, `hb_font_set_scale()`, `hb_font_set_variations()` (the instance of a variable font); the `hb_font_t` handle and `hb_variation_t`. |
 | `hb_ft` | 2 | `hb_ft_font_create_referenced()` and `hb_ft_font_changed()`. Registered only when ext-freetype is loaded. |
-| `hb_buffer` | 15 | Create, destroy, reset, `hb_buffer_add_utf8()`, the segment properties (direction, script, language, cluster level, guessed), `hb_language_from_string()`, `hb_script_from_iso15924_tag()`, `hb_script_from_string()`, the length, and the addresses of the glyph infos and positions; `hb_buffer_t`, `hb_language_t`. |
+| `hb_buffer` | 16 | Create, destroy, reset, `hb_buffer_add_utf8()`, the segment properties (direction, script, language, cluster level, guessed), the buffer flags, `hb_language_from_string()`, `hb_script_from_iso15924_tag()`, `hb_script_from_string()`, the length, and the addresses of the glyph infos and positions; `hb_buffer_t`, `hb_language_t`. |
 | `hb_shape` | 2 | `hb_shape()` and `hb_feature_from_string()`; `hb_feature_t`. |
-| `harfbuzz` | — | The `HB_DIRECTION_*`, `HB_SCRIPT_*`, `HB_BUFFER_CLUSTER_LEVEL_*` constants, `HB_FEATURE_GLOBAL_START` and `HB_FEATURE_GLOBAL_END`. |
+| `hb_cairo` | 1 | `hb_cairo_glyphs_from_buffer()`: a shaped buffer as `cairo_glyph_t` records, origins summed, and optionally `cairo_text_cluster_t` records. Built only against `harfbuzz-cairo`. |
+| `harfbuzz` | — | The `HB_DIRECTION_*`, `HB_SCRIPT_*`, `HB_BUFFER_CLUSTER_LEVEL_*`, `HB_BUFFER_FLAG_DEFAULT`, `HB_BUFFER_FLAG_BOT`, `HB_BUFFER_FLAG_EOT` and `HB_GLYPH_FLAG_UNSAFE_TO_BREAK` constants, `HB_FEATURE_GLOBAL_START` and `HB_FEATURE_GLOBAL_END`. |
 
 ### Translations
 
@@ -181,6 +182,7 @@ Every C parameter is its own PHP parameter, in C order. The only differences fro
 - `const char *` is a `string`; its length stays its own parameter: `hb_buffer_add_utf8($buffer, $text, -1, 0, -1)`.
 - An out-parameter is a by-reference parameter: `hb_feature_from_string('-kern', -1, $feature)` writes an `hb_feature_t` to `$feature`, and `hb_buffer_get_glyph_infos($buffer, $length)` writes the count to `$length`.
 - `const hb_feature_t *features` is a list of `hb_feature_t`, or `null`; `$num_features` stays its own parameter. `const hb_variation_t *variations` is a list of `hb_variation_t`, or `null`, with `$variations_length` its own parameter. A pointer HarfBuzz returns is its address as an `int`: `hb_buffer_get_glyph_infos()` and `hb_buffer_get_glyph_positions()` answer the arrays the buffer keeps until it is next changed or destroyed, and write their count to the out parameter.
+- An array HarfBuzz may allocate and hand back is an address by reference: `hb_cairo_glyphs_from_buffer()` takes `$glyphs` as the address of the caller's `cairo_glyph_t` array (0 for none) and `$num_glyphs` as its length, and writes back the address of the array it filled, which is new when the one given was shorter than the buffer's length plus one; that one is freed with ext-cairo's `cairo_glyph_free()`. `$clusters`, `$num_clusters` and `$cluster_flags` are the same, or `null` to pass NULL.
 - HarfBuzz's integer types and enums (`hb_codepoint_t`, `hb_position_t`, `hb_direction_t`, `hb_script_t`, …) are `int`. `hb_bool_t` is `bool`.
 - A struct is a `final` class with one typed public property per field: `hb_feature_t` (`tag`, `value`, `start`, `end`), `hb_variation_t` (`tag`, `value`). An `hb_feature_t` property that was `unset()` is not read as 0: `hb_shape()` throws PHP's `Error` for an uninitialized typed property.
 - `hb_blob_t`, `hb_face_t`, `hb_font_t`, `hb_buffer_t` and `hb_language_t` are `final` handles with a private constructor, not cloneable or serializable, with `pointer(): int` and `static fromPointer(int $pointer): static`. `fromPointer()` trusts any address. The same native pointer and class in one thread is the same PHP object.
@@ -202,6 +204,8 @@ HarfBuzz reads the objects and lengths it is given without checking them. The ex
 - A `$len` larger than the string in `hb_language_from_string()`: `ValueError`.
 - A `$num_features` below 0 or larger than the list (0 for `null`) in `hb_shape()`: `ValueError`. A list element that is not an `hb_feature_t` is a `TypeError`.
 - A `$variations_length` below 0 or larger than the list (0 for `null`) in `hb_font_set_variations()`: `ValueError`. A list element that is not an `hb_variation_t` is a `TypeError`.
+- In `hb_cairo_glyphs_from_buffer()`, an array address of 0 whose count leaves HarfBuzz room to write into it, or clusters asked for with a `null` count or flags: `ValueError`. HarfBuzz writes through NULL.
+- In `hb_cairo_glyphs_from_buffer()`, clusters asked for over a buffer whose clusters do not rise in reading order: `ValueError`. HarfBuzz asserts they do, and Debian's and Ubuntu's builds keep the assertion and abort.
 
 ## Extensions you might use with this one
 

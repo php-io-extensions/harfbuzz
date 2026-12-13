@@ -25,7 +25,9 @@ it('loads without ext-freetype, shapes with hb_font_create, and registers no hb-
         ]);
     PHP, monoFont());
 
-    $process = proc_open([PHP_BINARY, '-n', '-d', 'extension='.extensionModule('posi'), '-d', 'extension='.extensionModule('harfbuzz'), '-r', $code],
+    // ext-posi needs ext-posix, which Debian's PHP loads as a module of its own.
+    $posix = is_file(ini_get('extension_dir').'/posix.so') ? ['-d', 'extension=posix'] : [];
+    $process = proc_open([PHP_BINARY, '-n', ...$posix, '-d', 'extension='.extensionModule('posi'), '-d', 'extension='.extensionModule('harfbuzz'), '-r', $code],
         [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $stdout = (string) stream_get_contents($pipes[1]);
     $stderr = (string) stream_get_contents($pipes[2]);

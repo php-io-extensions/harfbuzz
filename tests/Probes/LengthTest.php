@@ -16,8 +16,8 @@ it('refuses a text_length past the string, which HarfBuzz reads past (SIGSEGV) w
         return hb_buffer_get_length($buffer);
     PHP;
 
-    $kept = hbChild($code);
-    $off = hbChild($code, 'harfbuzz-utf8-length');
+    $kept = hbChild($code, null, true);
+    $off = hbChild($code, 'harfbuzz-utf8-length', true);
 
     expect($kept['signal'])->toBeNull()
         ->and($kept['threw'])->toBe('ValueError: hb_buffer_add_utf8(): Argument #3 ($text_length) must be -1 or not larger than the length of argument #2 ($text), and the item must lie inside the text')
@@ -55,8 +55,8 @@ it('refuses a language len past the string, which HarfBuzz reads past (SIGSEGV) 
     requireGuardPages();
     $code = "return hb_language_from_string('en', 1 << 20)->pointer();";
 
-    $kept = hbChild($code);
-    $off = hbChild($code, 'harfbuzz-language-length');
+    $kept = hbChild($code, null, true);
+    $off = hbChild($code, 'harfbuzz-language-length', true);
 
     expect($kept['threw'])->toBe('ValueError: hb_language_from_string(): Argument #2 ($len) must not be larger than the length of argument #1 ($str)')
         ->and($off['signal'])->toBeIn([PROBE_SIGSEGV, PROBE_SIGBUS]);

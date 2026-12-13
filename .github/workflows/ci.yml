@@ -35,11 +35,11 @@ jobs:
 
       - name: Install HarfBuzz and FreeType (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libharfbuzz-dev libfreetype-dev fonts-dejavu-core
+        run: sudo apt-get update && sudo apt-get install -y libharfbuzz-dev libfreetype-dev libcairo2-dev fonts-dejavu-core
 
       - name: Install HarfBuzz and FreeType (macOS)
         if: runner.os == 'macOS'
-        run: brew install harfbuzz freetype pkgconf
+        run: brew install harfbuzz freetype cairo pkgconf
 
       - name: Build ext-freetype
         working-directory: freetype

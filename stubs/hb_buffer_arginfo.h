@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 76cc530cf7a74dd030104614bc87e4cb04e439e8 */
+ * Stub hash: 0aae8f1af2444d6321dab32b08ddbc49e61a352f */
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_hb_buffer_create, 0, 0, hb_buffer_t, 0)
 ZEND_END_ARG_INFO()
@@ -54,6 +54,11 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_hb_buffer_set_cluster_level, 0, 
 	ZEND_ARG_TYPE_INFO(0, cluster_level, IS_LONG, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_hb_buffer_set_flags, 0, 2, IS_VOID, 0)
+	ZEND_ARG_OBJ_INFO(0, buffer, hb_buffer_t, 0)
+	ZEND_ARG_TYPE_INFO(0, flags, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_hb_buffer_get_length, 0, 1, IS_LONG, 0)
 	ZEND_ARG_OBJ_INFO(0, buffer, hb_buffer_t, 0)
 ZEND_END_ARG_INFO()
@@ -93,6 +98,7 @@ ZEND_FUNCTION(hb_language_from_string);
 ZEND_FUNCTION(hb_script_from_iso15924_tag);
 ZEND_FUNCTION(hb_script_from_string);
 ZEND_FUNCTION(hb_buffer_set_cluster_level);
+ZEND_FUNCTION(hb_buffer_set_flags);
 ZEND_FUNCTION(hb_buffer_get_length);
 ZEND_FUNCTION(hb_buffer_get_glyph_infos);
 ZEND_FUNCTION(hb_buffer_get_glyph_positions);
@@ -116,6 +122,7 @@ static const zend_function_entry ext_functions[] = {
 	ZEND_FE(hb_script_from_iso15924_tag, arginfo_hb_script_from_iso15924_tag)
 	ZEND_FE(hb_script_from_string, arginfo_hb_script_from_string)
 	ZEND_FE(hb_buffer_set_cluster_level, arginfo_hb_buffer_set_cluster_level)
+	ZEND_FE(hb_buffer_set_flags, arginfo_hb_buffer_set_flags)
 	ZEND_FE(hb_buffer_get_length, arginfo_hb_buffer_get_length)
 	ZEND_FE(hb_buffer_get_glyph_infos, arginfo_hb_buffer_get_glyph_infos)
 	ZEND_FE(hb_buffer_get_glyph_positions, arginfo_hb_buffer_get_glyph_positions)

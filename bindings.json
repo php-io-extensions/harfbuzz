@@ -46,7 +46,9 @@
     "harfbuzz-utf8-length": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/LengthTest.php"},
     "harfbuzz-language-length": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/LengthTest.php"},
     "harfbuzz-num-features": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/LengthTest.php"},
-    "harfbuzz-variations-length": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/LengthTest.php"}
+    "harfbuzz-variations-length": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/LengthTest.php"}, 
+    "harfbuzz-cairo-null-array": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/CairoTest.php"}, 
+    "harfbuzz-cairo-cluster-order": {"kind": "refusal", "outcome": 1, "probe": "tests/Probes/CairoTest.php"}
   },
   "typemap": {
     "hb_feature_t*": [
@@ -54,6 +56,10 @@
     ],
     "hb_variation_t*": [
       "array"
-    ]
+    ], 
+    "cairo_glyph_t**": ["int"], 
+    "cairo_text_cluster_t**": ["int"], 
+    "cairo_text_cluster_flags_t*": ["int"]
+    
   }
 }

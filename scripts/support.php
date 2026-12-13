@@ -10,9 +10,9 @@ declare(strict_types=1);
  *   php84 scripts/support.php --check   exits 1 when either differs (the date is not compared)
  *
  * The headers are read at the 8.3.0 tag, cached under scripts/.support-cache/. The measured headers are the
- * ones hb.h, hb-ot.h and hb-aat.h include, and hb-ft.h. The other src/hb-*.h belong to separate libraries
- * (libharfbuzz-subset, -gobject, -icu, -cairo, glib, graphite2, coretext, directwrite, gdi, uniscribe, wasm)
- * and are not read. A member is an `HB_EXTERN … name (` declaration.
+ * ones hb.h, hb-ot.h and hb-aat.h include, hb-ft.h, and hb-cairo.h, whose libharfbuzz-cairo the extension
+ * links when it is found. The other src/hb-*.h belong to separate libraries (libharfbuzz-subset, -gobject,
+ * -icu, glib, graphite2, coretext, directwrite, gdi, uniscribe, wasm) and are not read. A member is an `HB_EXTERN … name (` declaration.
  */
 
 const SUPPORT_LABEL = 'HarfBuzz API';
@@ -42,14 +42,14 @@ function support_counted(array $headers): array
 }
 
 /**
- * The libharfbuzz headers: what the umbrella headers include, and hb-ft.h.
+ * The measured headers: what the umbrella headers include, hb-ft.h and hb-cairo.h.
  *
  * @param array<string, string> $umbrellas hb.h, hb-ot.h, hb-aat.h => source
  * @return list<string>
  */
 function support_measured_headers(array $umbrellas): array
 {
-    $names = ['hb-ft.h'];
+    $names = ['hb-ft.h', 'hb-cairo.h'];
     foreach ($umbrellas as $source) {
         preg_match_all('/^\s*#\s*include\s+"(hb-[\w-]+\.h)"/m', $source, $m);
         array_push($names, ...$m[1]);

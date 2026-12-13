@@ -49,6 +49,8 @@ function hb_script_from_string(string $str, int $len): int {}
 
 function hb_buffer_set_cluster_level(hb_buffer_t $buffer, int $cluster_level): void {}
 
+function hb_buffer_set_flags(hb_buffer_t $buffer, int $flags): void {}
+
 function hb_buffer_get_length(hb_buffer_t $buffer): int {}
 
 /**

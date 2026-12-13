@@ -58,6 +58,30 @@ const HB_BUFFER_CLUSTER_LEVEL_DEFAULT = UNKNOWN;
 
 /**
  * @var int
+ * @cvalue HB_BUFFER_FLAG_DEFAULT
+ */
+const HB_BUFFER_FLAG_DEFAULT = UNKNOWN;
+
+/**
+ * @var int
+ * @cvalue HB_BUFFER_FLAG_BOT
+ */
+const HB_BUFFER_FLAG_BOT = UNKNOWN;
+
+/**
+ * @var int
+ * @cvalue HB_BUFFER_FLAG_EOT
+ */
+const HB_BUFFER_FLAG_EOT = UNKNOWN;
+
+/**
+ * @var int
+ * @cvalue HB_GLYPH_FLAG_UNSAFE_TO_BREAK
+ */
+const HB_GLYPH_FLAG_UNSAFE_TO_BREAK = UNKNOWN;
+
+/**
+ * @var int
  * @cvalue HB_FEATURE_GLOBAL_START
  */
 const HB_FEATURE_GLOBAL_START = UNKNOWN;

@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # ext-harfbuzz
 
-1:1 PHP bindings of HarfBuzz at the 8.3.0 API: fonts from HarfBuzz's own blob, face and font, and hb-ft over ext-freetype faces when ext-freetype is loaded. Version 0.11.0. Linux and macOS.
+1:1 PHP bindings of HarfBuzz at the 8.3.0 API: fonts from HarfBuzz's own blob, face and font, hb-ft over ext-freetype faces when ext-freetype is loaded, and hb-cairo's glyph records when built against harfbuzz-cairo. Version 0.11.0. Linux and macOS.
 
 # API
 

@@ -15,12 +15,12 @@ it('counts the HB_EXTERN functions of each header, across lines, sorted, once ea
         ->toBe(['hb-shape.h' => ['hb_buffer_create', 'hb_shape']]);
 });
 
-it('measures libharfbuzz headers: the ones hb.h, hb-ot.h and hb-aat.h include, and hb-ft.h', function (): void {
+it('measures the headers hb.h, hb-ot.h and hb-aat.h include, hb-ft.h and hb-cairo.h', function (): void {
     $hb = "#include \"hb-blob.h\"\n#include \"hb-buffer.h\"\n";
     $ot = "#include \"hb.h\"\n#include \"hb-ot-layout.h\"\n";
 
     expect(support_measured_headers(['hb.h' => $hb, 'hb-ot.h' => $ot, 'hb-aat.h' => "#include \"hb-aat-layout.h\"\n"]))
-        ->toBe(['hb-aat-layout.h', 'hb-blob.h', 'hb-buffer.h', 'hb-ft.h', 'hb-ot-layout.h']);
+        ->toBe(['hb-aat-layout.h', 'hb-blob.h', 'hb-buffer.h', 'hb-cairo.h', 'hb-ft.h', 'hb-ot-layout.h']);
 });
 
 it('reads the top-level functions of a stub, not class methods', function (): void {
